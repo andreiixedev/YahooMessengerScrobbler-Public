@@ -1,0 +1,81 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
+<head>
+<meta http-equiv="Content-Type" content="text/html;charset=utf-8" />
+<meta http-equiv="X-UA-Compatible" content="IE=8" />
+<title>Y!M Scrobbler</title>
+<!-- Bootstrap Icons for IE8+ -->
+<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css" />
+<link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+
+<div class="container">
+<h3>Y!M Scrobbler - 🎵 Last.fm</h3>
+
+<div class="input-group">
+    <label for="username">Last.fm Username:</label>
+    <input type="text" id="username" />
+</div>
+
+<div class="input-group">
+    <label for="apikey">Last.fm API Key:</label>
+    <input type="text" id="apikey" />
+</div>
+
+<div class="checkbox-group">
+    <input type="checkbox" id="autostart" />
+    <label for="autostart">Auto-start on load</label>
+</div>
+
+<div class="button-toolbar clearfix">
+    <div class="left-buttons">
+        <button class="primary" onclick="startTracking();"><span class="glyphicon glyphicon-play"></span> Start</button>
+        <button onclick="stopTracking();"><span class="glyphicon glyphicon-stop"></span> Stop</button>
+        <button onclick="testConnection();"><span class="glyphicon glyphicon-search"></span> Test</button>
+        <button onclick="saveData();"><span class="glyphicon glyphicon-floppy-disk"></span> Save</button>
+    </div>
+    <div class="right-buttons">
+        <button class="about-btn" onclick="showAbout();"><span class="glyphicon glyphicon-info-sign"></span> About</button>
+    </div>
+</div>
+
+<div id="currentStatus" class="status-box">
+    <!-- Initially empty -->
+</div>
+
+<div class="footer-info">
+    <span class="glyphicon glyphicon-time"></span> Updates every 15 seconds
+</div>
+</div>
+
+<!-- Overlay -->
+<div id="overlay" class="overlay" onclick="hideAbout();"></div>
+
+<!-- About window -->
+<div id="aboutWindow" class="about-window">
+    <div id="aboutHeader" class="about-header">
+        <span class="glyphicon glyphicon-info-sign"></span> About Y!M Scrobbler
+    </div>
+    <div class="about-content">
+        <img src="images/logo.png" alt="Last.fm Logo" class="about-logo" id="aboutLogo" />
+        <h2>Y!M Scrobbler</h2>
+        <p><strong>Version 1.2.20</strong></p>
+        <p>Plugin for Yahoo! Messenger</p>
+        <p>Displays your current Last.fm track<br/>directly in your Status!</p>
+        <p><span class="glyphicon glyphicon-music" style="color:#daa520;"></span></p>
+        <p><small>© 2026 - Andreiixe</small></p>
+    </div>
+    <div class="about-footer">
+        <button onclick="hideAbout();"><span class="glyphicon glyphicon-ok"></span> OK</button>
+    </div>
+</div>
+
+<script type="text/javascript" src="scripts/config.js"></script>
+<script type="text/javascript" src="scripts/storage.js"></script>
+<script type="text/javascript" src="scripts/lastfm.js"></script>
+<script type="text/javascript" src="scripts/ui.js"></script>
+<script type="text/javascript" src="scripts/about.js"></script>
+<script type="text/javascript" src="scripts/main.js"></script>
+</body>
+</html>

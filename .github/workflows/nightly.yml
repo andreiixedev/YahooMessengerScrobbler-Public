@@ -1,0 +1,256 @@
+name: Nightly Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'main'
+      - 'master'
+    paths:
+      - '**'
+      - '!.gitignore'
+      - '!*.md'
+      - '!.github/**'
+      - '.github/workflows/nightly.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Get version and commit info
+      id: version_info
+      run: |
+        SHORT_HASH=$(git rev-parse --short HEAD)
+        COMMIT_DATE=$(git log -1 --format=%cd --date=format:'%Y%m%d-%H%M%S')
+        COMMIT_MSG=$(git log -1 --format=%s)
+        BUILD_NUM=$(git log --since="midnight" --oneline | wc -l)
+        NIGHTLY_VERSION="nightly-${COMMIT_DATE}-${SHORT_HASH}"
+        
+        echo "short_hash=$SHORT_HASH" >> $GITHUB_OUTPUT
+        echo "commit_date=$COMMIT_DATE" >> $GITHUB_OUTPUT
+        echo "commit_msg=$COMMIT_MSG" >> $GITHUB_OUTPUT
+        echo "build_num=$BUILD_NUM" >> $GITHUB_OUTPUT
+        echo "nightly_version=$NIGHTLY_VERSION" >> $GITHUB_OUTPUT
+        echo "NIGHTLY_VERSION=$NIGHTLY_VERSION" >> $GITHUB_ENV
+    
+    - name: Generate manifest file
+      run: |
+        mkdir -p manifest
+        cat > manifest/plugin.properties << EOF
+        # Yahoo! Messenger Plugin Manifest
+        # Generated automatically by GitHub Actions - Nightly Build
+        
+        # Plugin identification
+        Name=Y!M Scrobbler (Nightly)
+        Id={C8A2B3D4-5E6F-4A7B-8C9D-0E1F2A3B4C5D}
+        Version=${{ steps.version_info.outputs.nightly_version }}
+        Author=Andreiixe
+        Company=Andreiixe
+        Email=andreiixe@github
+        Homepage=https://github.com/${{ github.repository }}
+        
+        # Plugin type (4 = Tab plugin)
+        Plugin-type=4
+        Module-type=1
+        Contracts=com.yahoo.messenger.contenttab
+        
+        # Location (main HTML file)
+        Location=../index.html
+        
+        # Plugin capabilities
+        Activex=False
+        Addressbook=False
+        Sendfile=False
+        Sendim=True
+        Voice=False
+        
+        # UI settings
+        Prefer-height=300
+        Prefer-width=400
+        Prefer-expanded-height=500
+        Prefer-expanded-width=500
+        Min-height=200
+        Min-width=300
+        
+        # Display information
+        Description=Nightly build - Display your current Last.fm track as Yahoo! Messenger status
+        Category=3
+        Locale=en-us
+        Timestamp=$(date -u +"%Y-%m-%dT%H:%M:%S+00:00")
+        EOF
+        
+        echo "Manifest generated with version: ${{ steps.version_info.outputs.nightly_version }}"
+    
+    - name: Display manifest content
+      run: cat manifest/plugin.properties
+    
+    - name: Create plugin directory structure
+      run: |
+        PLUGIN_NAME="YahooMessengerScrobbler.yplugin"
+        mkdir -p "$PLUGIN_NAME/MANIFEST"
+        mkdir -p "$PLUGIN_NAME/scripts"
+        mkdir -p "$PLUGIN_NAME/styles"
+        mkdir -p "$PLUGIN_NAME/images"
+        
+        # Copy manifest
+        cp manifest/plugin.properties "$PLUGIN_NAME/MANIFEST/"
+        
+        # Copy files
+        cp index.html "$PLUGIN_NAME/"
+        cp -r scripts/* "$PLUGIN_NAME/scripts/"
+        cp -r styles/* "$PLUGIN_NAME/styles/"
+        
+        # Copy images if they exist
+        if [ -d "images" ]; then
+          cp -r images/* "$PLUGIN_NAME/images/"
+        fi
+        
+        echo "Plugin directory created: $PLUGIN_NAME"
+        ls -la "$PLUGIN_NAME/"
+    
+    - name: Zip Build
+      run: |
+        PLUGIN_NAME="YahooMessengerScrobbler.yplugin"
+        ZIP_NAME="YahooMessengerScrobbler-Nightly-${{ steps.version_info.outputs.commit_date }}-${{ steps.version_info.outputs.short_hash }}.zip"
+        zip -r "$ZIP_NAME" "$PLUGIN_NAME/"
+        echo "ZIP created: $ZIP_NAME"
+        echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
+        ls -la "$ZIP_NAME"
+    
+    - name: Stage artifacts
+      run: |
+        mkdir -p staging
+        cp ${{ env.ZIP_NAME }} staging/
+        # Also copy plugin folder for debugging
+        zip -r staging/plugin-source.zip YahooMessengerScrobbler.yplugin/
+    
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-nightly-${{ steps.version_info.outputs.short_hash }}
+        path: staging/*
+        retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Download all artifacts
+      uses: actions/download-artifact@v4
+      with:
+        path: artifacts
+        merge-multiple: true
+    
+    - name: Get latest commit info
+      id: commit_info
+      run: |
+        SHORT_HASH=$(git rev-parse --short HEAD)
+        COMMIT_DATE=$(git log -1 --format=%cd --date=format:'%Y-%m-%d %H:%M:%S')
+        COMMIT_MSG=$(git log -1 --format=%s)
+        COMMIT_AUTHOR=$(git log -1 --format=%an)
+        COMMIT_URL="https://github.com/${{ github.repository }}/commit/$SHORT_HASH"
+        
+        echo "short_hash=$SHORT_HASH" >> $GITHUB_OUTPUT
+        echo "commit_date=$COMMIT_DATE" >> $GITHUB_OUTPUT
+        echo "commit_msg=$COMMIT_MSG" >> $GITHUB_OUTPUT
+        echo "commit_author=$COMMIT_AUTHOR" >> $GITHUB_OUTPUT
+        echo "commit_url=$COMMIT_URL" >> $GITHUB_OUTPUT
+    
+    - name: Update Nightly Release
+      uses: andelf/nightly-release@main
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: nightly
+        name: "🌙 Y!M Scrobbler - Nightly Build"
+        body: |
+          ## 🔄 Nightly Build - ${{ steps.commit_info.outputs.commit_date }}
+          
+          ### 📦 Latest Commit
+          **Commit:** [`${{ steps.commit_info.outputs.short_hash }}`](${{ steps.commit_info.outputs.commit_url }})
+          **Author:** ${{ steps.commit_info.outputs.commit_author }}
+          **Message:** ${{ steps.commit_info.outputs.commit_msg }}
+          
+          ---
+          
+          ### 📥 Installation
+          1. Download the ZIP file below (look for `YahooMessengerScrobbler-Nightly-*.zip`)
+          2. Extract the zip file
+          3. Copy the `YahooMessengerScrobbler.yplugin` folder to:
+             `C:\Program Files\Yahoo!\Messenger\Plugin\`
+          4. Restart Yahoo! Messenger
+          5. Go to **Actions** → **Choose a Plug-in** → Select **Y!M Scrobbler (Nightly)**
+          
+          ---
+          
+          ### ✨ Features
+          - 🎵 Displays currently playing track from Last.fm
+          - 🔄 Updates status every 15 seconds
+          - 🖱️ Click status to open track on Last.fm
+          - ⚡ Auto-start option
+          - 💾 Settings saved locally
+          
+          ---
+          
+          ### ⚠️ Requirements
+          - Yahoo! Messenger 8.x or later
+          - Last.fm account and API key ([get one here](https://www.last.fm/api))
+          
+          ---
+          
+          ### 📝 Changes in this build
+          > This is an automatic nightly build. Changes are based on the latest commit.
+          
+          **Commit details:**
+          - **Hash:** `${{ steps.commit_info.outputs.short_hash }}`
+          - **Author:** ${{ steps.commit_info.outputs.commit_author }}
+          - **Date:** ${{ steps.commit_info.outputs.commit_date }}
+          - **Message:** ${{ steps.commit_info.outputs.commit_msg }}
+          
+          ---
+          
+          ### 🐛 Report Issues
+          Found a bug? [Open an issue](https://github.com/${{ github.repository }}/issues/new)
+          
+          ### 📚 Documentation
+          [Full documentation](https://github.com/${{ github.repository }}/Readme.MD)
+          
+          ---
+          *This release is automatically generated on every push to main branch.*
+        files: |
+          artifacts/*.zip
+    
+    - name: List artifacts
+      run: |
+        echo "Artifacts uploaded:"
+        ls -la artifacts/
+
+  cleanup:
+    needs: [build, release]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+    - name: Cleanup artifacts
+      uses: geekyeggo/delete-artifact@v5
+      with:
+        name: build-*
+        failOnError: false

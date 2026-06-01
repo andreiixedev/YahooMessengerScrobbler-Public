@@ -1,0 +1,219 @@
+name: Create Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  # Needed to create tags via API
+  id-token: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Extract version from index.html
+        id: get_version
+        shell: pwsh
+        run: |
+          $html = Get-Content -Path "index.html" -Raw
+          # Match <div class="about-content"> ... <strong>Version 1.2.20</strong> ...
+          $pattern = '<div class="about-content">.*?<strong>Version\s+([\d\.]+)</strong>'
+          $match = [regex]::Match($html, $pattern, [System.Text.RegularExpressions.RegexOptions]::Singleline)
+          if ($match.Success) {
+            $version = $match.Groups[1].Value
+            Write-Host "Found version: $version"
+            echo "VERSION=$version" >> $env:GITHUB_ENV
+            echo "version=$version" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Error "Could not find version in index.html (expected pattern: <div class='about-content'>...<strong>Version X.X.X</strong>)"
+            exit 1
+          }
+
+      - name: Create tag if it does not exist
+        id: create_tag
+        shell: pwsh
+        run: |
+          $tag = "v$env:VERSION"
+          Write-Host "Checking for tag: $tag"
+          # Check if tag exists
+          git fetch --tags
+          $tagExists = git tag -l $tag
+          if ($tagExists) {
+            Write-Host "Tag $tag already exists. Skipping tag creation."
+            echo "TAG_EXISTS=true" >> $env:GITHUB_ENV
+            echo "tag_exists=true" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Host "Creating tag $tag"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag $tag
+            git push origin $tag
+            echo "TAG_EXISTS=false" >> $env:GITHUB_ENV
+            echo "tag_exists=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Create plugin directory structure
+        run: |
+          New-Item -Path "Test\ContentTab\test.yplugin\MANIFEST" -ItemType Directory -Force
+          New-Item -Path "Test\ContentTab\test.yplugin\scripts" -ItemType Directory -Force
+          New-Item -Path "Test\ContentTab\test.yplugin\styles" -ItemType Directory -Force
+          New-Item -Path "Test\ContentTab\test.yplugin\images" -ItemType Directory -Force
+
+      - name: Generate manifest file
+        shell: pwsh
+        run: |
+          $timestamp = (Get-Date -Format "yyyy-MM-ddTHH:mm:ssK") -replace '([+-]00:00)$', '+00:00'
+          $manifest = @"
+          Name=Y!M Scrobbler (Release)
+          Description=Displays your current Last.fm track directly in your Status
+          #Don't change the id. It's fixed for testing plug-in.
+          Id={79F8BB14-7F12-48d6-826F-22AFF465303C}
+          Version=${{ env.VERSION }}
+          Author=AndreiixeDev.
+          Homepage=https://andreiixedev.github.io/
+          Timestamp=$timestamp
+          Contracts=com.yahoo.messenger.contenttab
+          Category=4
+          Plugin-type=4
+          Module-type=1
+          Locale=en-us
+          Location=../index.html
+          Icon=https://raw.githubusercontent.com/andreiixedev/YahooMessengerScrobbler/main/images/logo.png
+          Email=akaiandrei825@gmail.com
+          Company=AndreiixeDev
+          Prefer-height=480
+          Prefer-width=400
+          Min-height=100
+          Min-width=100
+          Prefer-expanded-height=500
+          Prefer-expanded-width=500
+          Users=1
+          Activex=false
+          Sendfile=false
+          Sendim=false
+          Voice=false
+          Addressbook=false
+          "@
+          $manifest | Out-File -FilePath "Test\ContentTab\test.yplugin\MANIFEST\plugin.properties" -Encoding utf8
+
+      - name: Copy plugin files
+        run: |
+          Copy-Item -Path "index.html" -Destination "Test\ContentTab\test.yplugin\" -Force
+          if (Test-Path "scripts") { Copy-Item -Path "scripts\*" -Destination "Test\ContentTab\test.yplugin\scripts\" -Recurse -Force }
+          if (Test-Path "styles") { Copy-Item -Path "styles\*" -Destination "Test\ContentTab\test.yplugin\styles\" -Recurse -Force }
+          if (Test-Path "images") { Copy-Item -Path "images\*" -Destination "Test\ContentTab\test.yplugin\images\" -Recurse -Force }
+
+      - name: Create ZIP archive
+        run: |
+          $zipName = "YahooMessengerScrobbler-${{ env.VERSION }}.zip"
+          Compress-Archive -Path "Test" -DestinationPath $zipName -Force
+          echo "ZIP_NAME=$zipName" >> $env:GITHUB_ENV
+          echo "Created ZIP: $zipName"
+
+      - name: Create Inno Setup script
+        shell: pwsh
+        run: |
+          $issScript = @"
+          ; Inno Setup script for Y!M Scrobbler plugin
+          [Setup]
+          AppName=Y!M Scrobbler
+          AppVersion=${{ env.VERSION }}
+          AppPublisher=AndreiixeDev
+          AppPublisherURL=https://andreiixedev.github.io/
+          DefaultDirName={pf32}\Yahoo!\Messenger\Plugin
+          DefaultGroupName=Yahoo! Messenger Plugins
+          UninstallDisplayIcon={app}\Test\ContentTab\test.yplugin\index.html
+          Compression=lzma2
+          SolidCompression=yes
+          OutputDir=.
+          OutputBaseFilename=YahooMessengerScrobbler-Setup-${{ env.VERSION }}
+          PrivilegesRequired=admin
+          ArchitecturesInstallIn64BitMode=x64
+
+          [Files]
+          Source: "Test\ContentTab\test.yplugin\*"; DestDir: "{app}\Test\ContentTab\test.yplugin"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+          [Icons]
+          Name: "{group}\Uninstall Y!M Scrobbler"; Filename: "{uninstallexe}"
+
+          [Run]
+          Filename: "{app}\Test\ContentTab\test.yplugin\index.html"; Description: "View plugin homepage"; Flags: postinstall shellexec skipifsilent
+          "@
+          $issScript | Out-File -FilePath "installer.iss" -Encoding utf8
+
+      - name: Compile installer
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          }
+          if (-not $iscc) {
+            Write-Error "Inno Setup compiler (ISCC.exe) not found!"
+            exit 1
+          }
+          & $iscc "installer.iss"
+          $setupExe = "YahooMessengerScrobbler-Setup-${{ env.VERSION }}.exe"
+          if (Test-Path $setupExe) {
+            echo "SETUP_EXE=$setupExe" >> $env:GITHUB_ENV
+            echo "Installer created: $setupExe"
+          } else {
+            Write-Error "Installer not found after compilation!"
+            exit 1
+          }
+
+      - name: List artifacts
+        run: |
+          dir *.zip, *.exe
+
+      - name: Create GitHub Release and upload assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: "Y!M Scrobbler ${{ env.VERSION }}"
+          body: |
+            ## 🎉 Release ${{ env.VERSION }}
+            
+            ### 📦 What's included
+            - **ZIP archive** – manual installation
+            - **Installer (EXE)** – automatic installation to `C:\Program Files (x86)\Yahoo!\Messenger\Plugin`
+            
+            ### 🚀 Installation using the installer
+            1. Run `YahooMessengerScrobbler-Setup-${{ env.VERSION }}.exe` **as Administrator**
+            2. Follow the wizard – it will copy the plugin to the correct folder
+            3. Restart Yahoo! Messenger
+            4. Go to **Actions** → **Load Test Plug-in**
+            
+            ### 📥 Manual installation (ZIP)
+            1. Download the ZIP file
+            2. Extract so you have `Test\ContentTab\test.yplugin`
+            3. Copy the whole `Test` folder into `C:\Program Files (x86)\Yahoo!\Messenger\Plugin`
+            4. Go to **Actions** → **Load Test Plug-in**
+            
+            ### 🔧 Requirements
+            - Yahoo! Messenger 8.x or later
+            - Last.fm account + API key
+            
+            ### 📝 Manifest details
+            - **ID:** `{79F8BB14-7F12-48d6-826F-22AFF465303C}`
+            - **Version:** ${{ env.VERSION }}
+            - **Type:** Tab plugin
+            
+            ---
+            *This release was automatically built from the version found in index.html.*
+          draft: false
+          prerelease: false
+          files: |
+            ${{ env.ZIP_NAME }}
+            ${{ env.SETUP_EXE }}
+        if: steps.create_tag.outputs.tag_exists == 'false'
