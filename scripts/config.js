@@ -1,4 +1,3 @@
-// Configuration and global variables, remember
 var y = null;
 var updateInterval = null;
 var lastTrack = "";

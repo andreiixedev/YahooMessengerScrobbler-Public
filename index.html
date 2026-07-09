@@ -4,14 +4,12 @@
 <meta http-equiv="Content-Type" content="text/html;charset=utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=8" />
 <title>Y!M Scrobbler</title>
-<!-- Bootstrap Icons for IE8+ -->
-<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css" />
 <link rel="stylesheet" href="styles/main.css" />
 </head>
 <body>
 
 <div class="container">
-<h3>Y!M Scrobbler - 🎵 Last.fm</h3>
+<h3>Y!M Scrobbler - ♪ Last.fm</h3>
 
 <div class="input-group">
     <label for="username">Last.fm Username:</label>
@@ -30,22 +28,22 @@
 
 <div class="button-toolbar clearfix">
     <div class="left-buttons">
-        <button class="primary" onclick="startTracking();"><span class="glyphicon glyphicon-play"></span> Start</button>
-        <button onclick="stopTracking();"><span class="glyphicon glyphicon-stop"></span> Stop</button>
-        <button onclick="testConnection();"><span class="glyphicon glyphicon-search"></span> Test</button>
-        <button onclick="saveData();"><span class="glyphicon glyphicon-floppy-disk"></span> Save</button>
+        <button class="primary" onclick="startTracking();">▶ Start</button>
+        <button onclick="stopTracking();">■ Stop</button>
+        <button onclick="testConnection();">? Test</button>
+        <button onclick="saveData();">💾 Save</button>
     </div>
     <div class="right-buttons">
-        <button class="about-btn" onclick="showAbout();"><span class="glyphicon glyphicon-info-sign"></span> About</button>
+        <button class="about-btn" onclick="showAbout();">ℹ About</button>
     </div>
 </div>
 
 <div id="currentStatus" class="status-box">
-    <!-- Initially empty -->
+    <!-- empty -->
 </div>
 
 <div class="footer-info">
-    <span class="glyphicon glyphicon-time"></span> Updates every 15 seconds
+    ⏱ Updates every 15 seconds
 </div>
 </div>
 
@@ -55,23 +53,140 @@
 <!-- About window -->
 <div id="aboutWindow" class="about-window">
     <div id="aboutHeader" class="about-header">
-        <span class="glyphicon glyphicon-info-sign"></span> About Y!M Scrobbler
+        ℹ About Y!M Scrobbler
     </div>
     <div class="about-content">
         <img src="images/logo.png" alt="Last.fm Logo" class="about-logo" id="aboutLogo" />
         <h2>Y!M Scrobbler</h2>
-        <p><strong>Version 1.2.20</strong></p>
+        <p><strong>Version 1.3.0</strong></p>
         <p>Plugin for Yahoo! Messenger</p>
         <p>Displays your current Last.fm track<br/>directly in your Status!</p>
-        <p><span class="glyphicon glyphicon-music" style="color:#daa520;"></span></p>
+        <p>♪</p>
         <p><small>© 2026 - Andreiixe</small></p>
     </div>
     <div class="about-footer">
-        <button onclick="hideAbout();"><span class="glyphicon glyphicon-ok"></span> OK</button>
+        <button onclick="hideAbout();">OK</button>
+    </div>
+</div>
+
+<!-- Theme panel RGB-->
+<div id="themePanel" class="theme-panel">
+    <div class="theme-header">🎨 Customize Colors</div>
+    <div class="theme-content">
+        <div class="color-group">
+            <label>Body Background</label>
+            <div class="slider-row">
+                <span class="rgb-label">R</span><input type="range" min="0" max="255" class="rgb-slider" data-target="bodyBg" data-comp="r" />
+                <span class="rgb-label">G</span><input type="range" min="0" max="255" class="rgb-slider" data-target="bodyBg" data-comp="g" />
+                <span class="rgb-label">B</span><input type="range" min="0" max="255" class="rgb-slider" data-target="bodyBg" data-comp="b" />
+                <span class="color-preview" id="preview_bodyBg"></span>
+            </div>
+        </div>
+        <div class="color-group">
+            <label>Container Background</label>
+            <div class="slider-row">
+                <span class="rgb-label">R</span><input type="range" min="0" max="255" class="rgb-slider" data-target="containerBg" data-comp="r" />
+                <span class="rgb-label">G</span><input type="range" min="0" max="255" class="rgb-slider" data-target="containerBg" data-comp="g" />
+                <span class="rgb-label">B</span><input type="range" min="0" max="255" class="rgb-slider" data-target="containerBg" data-comp="b" />
+                <span class="color-preview" id="preview_containerBg"></span>
+            </div>
+        </div>
+        <div class="color-group">
+            <label>Text Color</label>
+            <div class="slider-row">
+                <span class="rgb-label">R</span><input type="range" min="0" max="255" class="rgb-slider" data-target="textColor" data-comp="r" />
+                <span class="rgb-label">G</span><input type="range" min="0" max="255" class="rgb-slider" data-target="textColor" data-comp="g" />
+                <span class="rgb-label">B</span><input type="range" min="0" max="255" class="rgb-slider" data-target="textColor" data-comp="b" />
+                <span class="color-preview" id="preview_textColor"></span>
+            </div>
+        </div>
+        <div class="color-group">
+            <label>Button Background</label>
+            <div class="slider-row">
+                <span class="rgb-label">R</span><input type="range" min="0" max="255" class="rgb-slider" data-target="buttonBg" data-comp="r" />
+                <span class="rgb-label">G</span><input type="range" min="0" max="255" class="rgb-slider" data-target="buttonBg" data-comp="g" />
+                <span class="rgb-label">B</span><input type="range" min="0" max="255" class="rgb-slider" data-target="buttonBg" data-comp="b" />
+                <span class="color-preview" id="preview_buttonBg"></span>
+            </div>
+        </div>
+        <div class="color-group">
+            <label>Button Text</label>
+            <div class="slider-row">
+                <span class="rgb-label">R</span><input type="range" min="0" max="255" class="rgb-slider" data-target="buttonText" data-comp="r" />
+                <span class="rgb-label">G</span><input type="range" min="0" max="255" class="rgb-slider" data-target="buttonText" data-comp="g" />
+                <span class="rgb-label">B</span><input type="range" min="0" max="255" class="rgb-slider" data-target="buttonText" data-comp="b" />
+                <span class="color-preview" id="preview_buttonText"></span>
+            </div>
+        </div>
+        <div class="color-group">
+            <label>Border Color</label>
+            <div class="slider-row">
+                <span class="rgb-label">R</span><input type="range" min="0" max="255" class="rgb-slider" data-target="borderColor" data-comp="r" />
+                <span class="rgb-label">G</span><input type="range" min="0" max="255" class="rgb-slider" data-target="borderColor" data-comp="g" />
+                <span class="rgb-label">B</span><input type="range" min="0" max="255" class="rgb-slider" data-target="borderColor" data-comp="b" />
+                <span class="color-preview" id="preview_borderColor"></span>
+            </div>
+        </div>
+        <div class="color-group">
+            <label>Link Color</label>
+            <div class="slider-row">
+                <span class="rgb-label">R</span><input type="range" min="0" max="255" class="rgb-slider" data-target="linkColor" data-comp="r" />
+                <span class="rgb-label">G</span><input type="range" min="0" max="255" class="rgb-slider" data-target="linkColor" data-comp="g" />
+                <span class="rgb-label">B</span><input type="range" min="0" max="255" class="rgb-slider" data-target="linkColor" data-comp="b" />
+                <span class="color-preview" id="preview_linkColor"></span>
+            </div>
+        </div>
+        <div class="color-group">
+            <label>Now-Playing Border</label>
+            <div class="slider-row">
+                <span class="rgb-label">R</span><input type="range" min="0" max="255" class="rgb-slider" data-target="nowBorder" data-comp="r" />
+                <span class="rgb-label">G</span><input type="range" min="0" max="255" class="rgb-slider" data-target="nowBorder" data-comp="g" />
+                <span class="rgb-label">B</span><input type="range" min="0" max="255" class="rgb-slider" data-target="nowBorder" data-comp="b" />
+                <span class="color-preview" id="preview_nowBorder"></span>
+            </div>
+        </div>
+        <div class="color-group">
+            <label>Error Border</label>
+            <div class="slider-row">
+                <span class="rgb-label">R</span><input type="range" min="0" max="255" class="rgb-slider" data-target="errorBorder" data-comp="r" />
+                <span class="rgb-label">G</span><input type="range" min="0" max="255" class="rgb-slider" data-target="errorBorder" data-comp="g" />
+                <span class="rgb-label">B</span><input type="range" min="0" max="255" class="rgb-slider" data-target="errorBorder" data-comp="b" />
+                <span class="color-preview" id="preview_errorBorder"></span>
+            </div>
+        </div>
+        <div class="color-group">
+            <label>Info Border</label>
+            <div class="slider-row">
+                <span class="rgb-label">R</span><input type="range" min="0" max="255" class="rgb-slider" data-target="infoBorder" data-comp="r" />
+                <span class="rgb-label">G</span><input type="range" min="0" max="255" class="rgb-slider" data-target="infoBorder" data-comp="g" />
+                <span class="rgb-label">B</span><input type="range" min="0" max="255" class="rgb-slider" data-target="infoBorder" data-comp="b" />
+                <span class="color-preview" id="preview_infoBorder"></span>
+            </div>
+        </div>
+    </div>
+    <div class="theme-buttons">
+        <button id="applyThemeBtn">Apply</button>
+        <button id="resetThemeBtn">Reset to Default</button>
+        <button id="closeThemeBtn">Close</button>
+    </div>
+</div>
+
+<!-- Debug Window -->
+<div id="debugWindow" class="debug-window">
+    <div id="debugHeader" class="debug-header">
+        🐞 Debug Logs
+    </div>
+    <div id="debugContent" class="debug-content">
+        <div id="logContainer" class="log-container"></div>
+    </div>
+    <div class="debug-footer">
+        <button onclick="debugClearLogs();">🗑 Clear</button>
+        <button onclick="debugHideWindow();">✖ Close</button>
     </div>
 </div>
 
 <script type="text/javascript" src="scripts/config.js"></script>
+<script type="text/javascript" src="scripts/debug.js"></script>
 <script type="text/javascript" src="scripts/storage.js"></script>
 <script type="text/javascript" src="scripts/lastfm.js"></script>
 <script type="text/javascript" src="scripts/ui.js"></script>
