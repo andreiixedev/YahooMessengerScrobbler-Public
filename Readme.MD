@@ -1,3 +1,4 @@
+#UPDATE: Last.FM api will require Last.fm Pro, for Free users will work until 1st December
 <div align="center">
 <img src="images/logo.png" width="30%">
 
